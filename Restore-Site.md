@@ -1,112 +1,122 @@
-# ขั้นตอนการ Restore Frappe Site
+# สรุปขั้นตอนการ Restore Frappe Site
 
-## 1. เตรียมไฟล์ที่ใช้ในการ Restore
-- ไฟล์ฐานข้อมูล: database.sql.gz
-- ไฟล์ Private: private-file.tar
-- ไฟล์ Public: public-file.tar
-- ไฟล์การตั้งค่า: site_config_backup.json
+## 1. ไฟล์ที่ต้องใช้ในการ Restore
+- **ฐานข้อมูล**: database.sql.gz
+- **ไฟล์ Private**: private-file.tar
+- **ไฟล์ Public**: public-file.tar
+- **ไฟล์ Site Configuration**: site_config_backup.json (ใช้เฉพาะ encryption_key)
 
-## 2. Restore ฐานข้อมูล
-ไปที่โฟลเดอร์ frappe-bench แล้วรันคำสั่ง:
+## 2. เตรียม Site
+
+หากยังไม่มี Site ให้สร้าง Site ใหม่ก่อน:
 
 ```bash
 cd ~/frappe-bench
-bench --site ชื่อ-site restore /path/to/database.sql.gz
+bench new-site your-site-name
 ```
 
-ตัวอย่าง:
-```bash
-bench --site erp-dev.thepractical.co.th restore /path/to/database.sql.gz
-```
+## 3. Restore ฐานข้อมูล
 
-## 3. Restore ไฟล์ Private
-แตกไฟล์ private-file.tar ไปที่โฟลเดอร์ private ของ site:
+ใช้คำสั่ง bench restore เพื่อกู้คืนฐานข้อมูล:
 
 ```bash
-tar -xvf /path/to/private-file.tar -C ~/frappe-bench/sites/ชื่อ-site/private/
+bench --site your-site-name restore /path/to/database.sql.gz
 ```
 
-ตัวอย่าง:
-```bash
-tar -xvf /path/to/private-file.tar -C ~/frappe-bench/sites/erp-dev.thepractical.co.th/private/
-```
+## 4. Restore ไฟล์ Private
 
-## 4. Restore ไฟล์ Public
-แตกไฟล์ public-file.tar ไปที่โฟลเดอร์ public ของ site:
+ใช้ --strip-components เพื่อลบโฟลเดอร์ที่ซ้อนอยู่ในไฟล์ .tar:
 
 ```bash
-tar -xvf /path/to/public-file.tar -C ~/frappe-bench/sites/ชื่อ-site/public/
+tar -xvf /path/to/private-file.tar --strip-components=3 -C ~/frappe-bench/sites/your-site-name/private/files/
 ```
 
-ตัวอย่าง:
-```bash
-tar -xvf /path/to/public-file.tar -C ~/frappe-bench/sites/erp-dev.thepractical.co.th/public/
-```
+## 5. Restore ไฟล์ Public
 
-## 5. Restore ไฟล์ Site Configuration
-คัดลอกไฟล์ site_config_backup.json ไปยัง site_config.json:
+ทำเหมือนกับไฟล์ Private แต่เปลี่ยนปลายทางเป็น public/files:
 
 ```bash
-cp /path/to/site_config_backup.json ~/frappe-bench/sites/ชื่อ-site/site_config.json
+tar -xvf /path/to/public-file.tar --strip-components=3 -C ~/frappe-bench/sites/your-site-name/public/files/
 ```
 
-ตัวอย่าง:
-```bash
-cp /path/to/site_config_backup.json ~/frappe-bench/sites/erp-dev.thepractical.co.th/site_config.json
-```
+## 6. นำค่า encryption_key กลับมา
 
-## 6. ตั้งค่าสิทธิ์ไฟล์และโฟลเดอร์
-รันคำสั่งเพื่อให้ Frappe ทำงานได้ถูกต้อง:
+1. เปิดไฟล์ site_config_backup.json จาก Backup:
 
 ```bash
-chown -R frappe:frappe ~/frappe-bench/sites/ชื่อ-site
-chmod -R 755 ~/frappe-bench/sites/ชื่อ-site
+cat /path/to/site_config_backup.json
 ```
 
-ตัวอย่าง:
+2. คัดลอกค่า encryption_key ไปยังไฟล์ site_config.json ปัจจุบัน:
+
 ```bash
-chown -R frappe:frappe ~/frappe-bench/sites/erp-dev.thepractical.co.th
-chmod -R 755 ~/frappe-bench/sites/erp-dev.thepractical.co.th
+nano ~/frappe-bench/sites/your-site-name/site_config.json
 ```
 
-## 7. รีสตาร์ท Bench
+เพิ่มหรืออัปเดตเฉพาะบรรทัด:
+
+```json
+"encryption_key": "your-encryption-key-from-backup"
+```
+
+## 7. ตั้งค่าสิทธิ์ไฟล์ (Permissions)
+
+ตั้งสิทธิ์ให้ Frappe สามารถเข้าถึงไฟล์ได้:
+
+```bash
+chown -R frappe:frappe ~/frappe-bench/sites/your-site-name
+chmod -R 755 ~/frappe-bench/sites/your-site-name
+```
+
+## 8. รีสตาร์ท Bench
+
 รีสตาร์ท Frappe Bench เพื่อให้การ Restore มีผล:
 
 ```bash
-cd ~/frappe-bench
 bench restart
 ```
 
-## 8. ตรวจสอบผลลัพธ์
-- เปิดเว็บเบราว์เซอร์และไปยัง URL ของ site เช่น http://erp-dev.thepractical.co.th
-- ตรวจสอบข้อมูลและไฟล์ว่าถูกต้องหรือไม่
+## 9. ตรวจสอบผลลัพธ์
+- เปิดเว็บเบราว์เซอร์และไปยัง URL ของ Site เช่น:
+
+```
+http://your-site-name
+```
+
+- ตรวจสอบว่าไฟล์และข้อมูลทั้งหมดกลับมาถูกต้อง
 
 ## คำสั่งสรุปทั้งหมด
 
 ```bash
 cd ~/frappe-bench
-bench --site ชื่อ-site restore /path/to/database.sql.gz
-tar -xvf /path/to/private-file.tar -C ~/frappe-bench/sites/ชื่อ-site/private/
-tar -xvf /path/to/public-file.tar -C ~/frappe-bench/sites/ชื่อ-site/public/
-cp /path/to/site_config_backup.json ~/frappe-bench/sites/ชื่อ-site/site_config.json
-chown -R frappe:frappe ~/frappe-bench/sites/ชื่อ-site
-chmod -R 755 ~/frappe-bench/sites/ชื่อ-site
+bench new-site your-site-name
+bench --site your-site-name restore /path/to/database.sql.gz
+tar -xvf /path/to/private-file.tar --strip-components=3 -C ~/frappe-bench/sites/your-site-name/private/files/
+tar -xvf /path/to/public-file.tar --strip-components=3 -C ~/frappe-bench/sites/your-site-name/public/files/
+nano ~/frappe-bench/sites/your-site-name/site_config.json
+# เพิ่ม encryption_key จาก site_config_backup.json
+chown -R frappe:frappe ~/frappe-bench/sites/your-site-name
+chmod -R 755 ~/frappe-bench/sites/your-site-name
 bench restart
 ```
 
 ## การตรวจสอบเพิ่มเติม
 
-ตรวจสอบ Logs:
+ตรวจสอบไฟล์ในโฟลเดอร์ public/files และ private/files:
 ```bash
-bench --site ชื่อ-site log
+ls ~/frappe-bench/sites/your-site-name/public/files/
+ls ~/frappe-bench/sites/your-site-name/private/files/
 ```
 
-ตรวจสอบไฟล์ใน Public และ Private:
+ตรวจสอบ Logs หากพบปัญหา:
 ```bash
-ls ~/frappe-bench/sites/ชื่อ-site/public/files/
-ls ~/frappe-bench/sites/ชื่อ-site/private/files/
+bench --site your-site-name log
 ```
 
-## เสร็จสิ้น
+## สรุป
+1. Restore ฐานข้อมูลด้วย bench restore
+2. ใช้ tar พร้อม --strip-components เพื่อลบโฟลเดอร์ซ้อน
+3. คัดลอกเฉพาะ encryption_key จาก site_config_backup.json
+4. ตั้งค่าสิทธิ์และ Restart Frappe
 
-หลังจากทำตามขั้นตอนนี้ ระบบ Frappe ควรถูก Restore และทำงานได้ตามปกติ 🚀
+ระบบควรทำงานได้สมบูรณ์และไฟล์ต่าง ๆ กลับมาอยู่ในตำแหน่งที่ถูกต้อง! 🎉
