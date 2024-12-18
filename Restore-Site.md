@@ -119,4 +119,13 @@ bench --site your-site-name log
 3. คัดลอกเฉพาะ encryption_key จาก site_config_backup.json
 4. ตั้งค่าสิทธิ์และ Restart Frappe
 
-ระบบควรทำงานได้สมบูรณ์และไฟล์ต่าง ๆ กลับมาอยู่ในตำแหน่งที่ถูกต้อง! 🎉
+## Ubuntu Trick
+ถ้าต้องการคัดลอกไฟล์จากเครื่องต้นทางไปยังเซิร์ฟเวอร์:
+```bash
+scp /path/to/local_file username@remote_host:/path/to/remote_directory
+```
+
+ใช้ -r เพื่อคัดลอกทั้งโฟลเดอร์:
+```bach
+scp -r /path/to/local_directory username@remote_host:/path/to/remote_directory
+```
