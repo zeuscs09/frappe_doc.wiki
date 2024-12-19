@@ -1,125 +1,118 @@
-# วิธีการติดตั้ง Docker และ Docker Compose บน Ubuntu
+# วิธีการติดตั้ง Docker บน Ubuntu
 
-## ขั้นตอนที่ 1: อัปเดตระบบ
+## ขั้นตอนที่ 1: ลบการติดตั้ง Docker เวอร์ชันเก่า (ถ้ามี)
 
-เริ่มต้นด้วยการอัปเดตแพ็คเกจของระบบ:
+```bash
+sudo apt remove docker docker-engine docker.io containerd runc
+```
+
+## ขั้นตอนที่ 2: อัปเดตระบบและติดตั้งแพ็คเกจที่จำเป็น
 
 ```bash
 sudo apt update
-sudo apt upgrade -y
+sudo apt install -y ca-certificates curl gnupg apt-transport-https software-properties-common
 ```
 
-## ขั้นตอนที่ 2: ติดตั้งแพ็คเกจที่จำเป็น
-
-ติดตั้งแพ็คเกจเพื่อจัดการ Docker repository:
+## ขั้นตอนที่ 3: เพิ่ม Docker GPG Key และ Repository
 
 ```bash
-sudo apt install -y apt-transport-https ca-certificates curl software-properties-common
+# สร้างโฟลเดอร์สำหรับ keyring
+sudo install -m 0755 -d /etc/apt/keyrings
+
+# ดาวน์โหลดและติดตั้ง Docker's official GPG key
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+
+# ตั้งค่าสิทธิ์การเข้าถึง
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+# เพิ่ม Docker repository
+echo \
+  "deb [arch="$(dpkg --print-architecture)" signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  "$(. /etc/os-release && echo "$VERSION_CODENAME")" stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 ```
 
-## ขั้นตอนที่ 3: เพิ่ม Docker GPG Key
-
-เพิ่ม GPG Key อย่างเป็นทางการของ Docker:
-
-```bash
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-```
-
-## ขั้นตอนที่ 4: เพิ่ม Docker Repository
-
-เพิ่มแหล่งที่มาของ Docker เข้าไปในระบบ:
-
-```bash
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-```
-
-## ขั้นตอนที่ 5: ติดตั้ง Docker
-
-อัปเดตแพ็คเกจอีกครั้งและติดตั้ง Docker:
+## ขั้นตอนที่ 4: อัปเดตและติดตั้ง Docker
 
 ```bash
 sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 ```
 
-## ขั้นตอนที่ 6: ตรวจสอบการติดตั้ง Docker
-
-ตรวจสอบว่า Docker ติดตั้งเรียบร้อยแล้ว:
+## ขั้นตอนที่ 5: ตรวจสอบการติดตั้ง
 
 ```bash
 docker --version
+docker compose version
 ```
 
-## ขั้นตอนที่ 7: เพิ่มผู้ใช้ในกลุ่ม Docker (Optional)
-
-หากต้องการใช้งาน Docker โดยไม่ต้องใช้ sudo ทุกครั้ง:
+## ขั้นตอนที่ 6: เพิ่มผู้ใช้เข้ากลุ่ม Docker
 
 ```bash
 sudo usermod -aG docker $USER
 ```
 
-**ล็อกเอาต์และล็อกอินใหม่** หรือใช้คำสั่ง:
-
+ล็อกเอาท์และล็อกอินใหม่ หรือรันคำสั่งนี้เพื่อใช้งานทันที:
 ```bash
 newgrp docker
 ```
 
-## ขั้นตอนที่ 8: ติดตั้ง Docker Compose
-
-1. **ดาวน์โหลด Docker Compose:**
-
-```bash
-sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-```
-
-2. **ตั้งค่าการรันไฟล์:**
-
-```bash
-sudo chmod +x /usr/local/bin/docker-compose
-```
-
-3. **ตรวจสอบการติดตั้ง:**
-
-```bash
-docker-compose --version
-```
-
-## ขั้นตอนที่ 9: ทดสอบการใช้งาน
-
-1. ทดสอบ Docker:
+## ขั้นตอนที่ 7: ทดสอบการติดตั้ง
 
 ```bash
 docker run hello-world
 ```
 
-2. ทดสอบ Docker Compose ด้วยไฟล์ docker-compose.yml ตัวอย่าง:
+## การตรวจสอบและแก้ไขปัญหา
 
-```yaml
-version: '3.8'
-services:
-  hello-world:
-    image: hello-world
-```
-
-ใช้คำสั่ง:
-
-```bash
-docker-compose up
-```
-
-## หมายเหตุ
-
-หากพบปัญหาในการรัน Docker ให้ตรวจสอบสถานะด้วย:
-
+### ตรวจสอบสถานะ Docker
 ```bash
 sudo systemctl status docker
 ```
 
-หากต้องการดู log ของ Docker:
-
+### ดูข้อมูล Docker System
 ```bash
-sudo journalctl -u docker
+docker info
 ```
 
+### ตรวจสอบ Docker Logs
+```bash
+sudo journalctl -fu docker.service
+```
+
+### ตรวจสอบ Repository
+```bash
+cat /etc/apt/sources.list.d/docker.list
+```
+
+## คำสั่งพื้นฐานสำหรับจัดการ Docker Service
+
+### เริ่มการทำงาน Docker
+```bash
+sudo systemctl start docker
+```
+
+### หยุดการทำงาน Docker
+```bash
+sudo systemctl stop docker
+```
+
+### รีสตาร์ท Docker
+```bash
+sudo systemctl restart docker
+```
+
+### ตั้งค่าให้ Docker เริ่มต้นอัตโนมัติ
+```bash
+sudo systemctl enable docker
+```
+
+## หมายเหตุ
+* หากพบปัญหาในการติดตั้ง ให้ตรวจสอบว่าระบบ Ubuntu เป็นเวอร์ชันที่รองรับ
+* ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต
+* หากมีปัญหาเกี่ยวกับ GPG key ให้ลองลบและติดตั้งใหม่
+* สำหรับการใช้งานในระบบ Production ควรพิจารณาการตั้งค่าความปลอดภัยเพิ่มเติม
+
 ## แหล่งข้อมูลเพิ่มเติม
-* Docker Documentation
+* [Docker Official Documentation](https://docs.docker.com/)
+* [Docker Hub](https://hub.docker.com/)
