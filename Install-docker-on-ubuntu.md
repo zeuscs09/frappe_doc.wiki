@@ -116,3 +116,7 @@ sudo systemctl enable docker
 ## แหล่งข้อมูลเพิ่มเติม
 * [Docker Official Documentation](https://docs.docker.com/)
 * [Docker Hub](https://hub.docker.com/)
+
+
+sudo apt update
+sudo apt install python3.11 python3.11-venv
