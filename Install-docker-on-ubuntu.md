@@ -120,3 +120,6 @@ sudo systemctl enable docker
 
 sudo apt update
 sudo apt install python3.11 python3.11-venv
+
+pip install frappe-manager
+fm --install-completion
