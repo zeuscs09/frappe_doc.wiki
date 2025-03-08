@@ -1,5 +1,3 @@
-# การสร้าง Private Key บนเครื่องต้นทาง (Client) เพื่อใช้ SSH เป็น develop บนเซิร์ฟเวอร์ Ubuntu
-
 การสร้าง Private Key (.pem) บนเครื่องต้นทาง (Client) และให้เซิร์ฟเวอร์ Ubuntu รู้จักว่าคุณคือ develop นั้น ทำได้โดยใช้ SSH Key Pair ซึ่งประกอบด้วย Private Key และ Public Key
 
 ## ขั้นตอนหลัก
