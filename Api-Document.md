@@ -52,33 +52,29 @@ async function loginAuth() {
 {
   "message": "Logged In",
   "home_page": "/app",
-  "full_name": "User Name",
-  "user": "username@example.com",
-  "user_id": "username@example.com",
-  "user_image": null,
-  "user_type": "System User",
-  "roles": [
-    {"role": "System Manager", "doctype": "Has Role", "parenttype": "User", "name": "XXX"},
-    {"role": "Accounts User", "doctype": "Has Role", "parenttype": "User", "name": "XXX"}
-  ],
-  "sid": "4d38b65856a3caae4bd99f07a7c35044c2965e98135328b7"
+  "full_name": "User Name"
 }
 ```
 
 **หมายเหตุ:**
-- `sid` คือ Session ID ที่ใช้สำหรับการยืนยันตัวตนในการเรียก API ครั้งต่อไป
-- `roles` คือรายการของบทบาทที่ผู้ใช้มีในระบบ
-- `user_type` ระบุประเภทของผู้ใช้ (System User, Website User)
+- ผลลัพธ์การ login จะได้รับข้อมูลในรูปแบบ JSON จำกัด ไม่ได้รวม sid และข้อมูลอื่นตามที่ระบุในเอกสารเดิม
+- Session ID (sid) จะถูกตั้งค่าเป็น HTTP cookie โดยอัตโนมัติ ไม่ได้อยู่ในผลลัพธ์ JSON
+- การเรียกใช้ API ต่อไปจะใช้ cookie ที่ได้รับโดยอัตโนมัติ
 
-### 1.2 Token Authentication
+### 1.2 Token Authentication (API Key)
+
+Token Authentication เป็นวิธีการยืนยันตัวตนที่ปลอดภัยและแนะนำสำหรับการเชื่อมต่อระหว่างแอปพลิเคชัน
 
 **Python**
 ```python
 import requests
 
 def token_auth():
+    # ใช้ API Key และ API Secret ที่สร้างจากระบบ
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
     headers = {
-        "Authorization": "token api_key:api_secret"
+        "Authorization": f"token {api_key}:{api_secret}"
     }
     response = requests.get(
         "https://your-site.com/api/resource/User", 
@@ -90,8 +86,11 @@ def token_auth():
 **JavaScript**
 ```javascript
 async function tokenAuth() {
+    // ใช้ API Key และ API Secret ที่สร้างจากระบบ
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     const response = await fetch('https://your-site.com/api/resource/User', {
         headers
@@ -100,40 +99,37 @@ async function tokenAuth() {
 }
 ```
 
+**หมายเหตุ:**
+- ไม่สามารถใช้ sid จาก login เป็น token ได้โดยตรง เนื่องจาก sid จะถูกจัดการผ่าน cookies 
+- API Key มีความปลอดภัยและเหมาะสมสำหรับการเชื่อมต่อระหว่างแอปพลิเคชัน
+
 ### 1.3 How to Get Authentication Token
 
 Frappe Framework รองรับการยืนยันตัวตน 2 วิธีหลัก: Session Authentication และ Token Authentication
 
-#### 1.3.1 Session Authentication (Using SID)
+#### 1.3.1 Session Authentication (Using Cookies)
 
-Session ID (SID) ได้จากการ login ผ่าน API และสามารถนำไปใช้ในการเรียก API ต่อไป
+Session Authentication ใช้ cookies ซึ่งได้รับโดยอัตโนมัติหลังจาก login
 
 **Python**
 ```python
 import requests
 
-def login_and_use_sid():
-    # 1. Login เพื่อรับ SID
+def login_and_use_cookies():
+    # 1. Login โดยใช้ session ที่เก็บ cookies
+    session = requests.Session()
     login_url = "https://your-site.com/api/method/login"
     login_data = {
         "usr": "username",
         "pwd": "password"
     }
-    response = requests.post(login_url, json=login_data)
+    response = session.post(login_url, json=login_data)
     result = response.json()
     
-    # 2. เก็บ SID จาก response
-    sid = result.get("sid")
-    
-    # 3. ใช้ SID ในการเรียก API ต่อไป (ผ่าน cookies)
-    cookies = {"sid": sid}
-    headers = {"Accept": "application/json"}
-    
-    # ตัวอย่างการเรียก API โดยใช้ SID
-    api_response = requests.get(
+    # 2. ใช้งาน session เดิมในการเรียก API ถัดไป (cookies จะถูกส่งอัตโนมัติ)
+    api_response = session.get(
         "https://your-site.com/api/resource/User", 
-        cookies=cookies, 
-        headers=headers
+        headers={"Accept": "application/json"}
     )
     
     return api_response.json()
@@ -141,8 +137,8 @@ def login_and_use_sid():
 
 **JavaScript**
 ```javascript
-async function loginAndUseSid() {
-    // 1. Login เพื่อรับ SID
+async function loginAndUseCookies() {
+    // 1. Login เพื่อรับ cookies
     const loginResponse = await fetch('https://your-site.com/api/method/login', {
         method: 'POST',
         headers: {
@@ -151,26 +147,29 @@ async function loginAndUseSid() {
         body: JSON.stringify({
             usr: 'username',
             pwd: 'password'
-        })
+        }),
+        credentials: 'include'  // ส่วนสำคัญเพื่อให้ browser รับ cookies
     });
     
     const loginData = await loginResponse.json();
-    const sid = loginData.sid;
+    console.log('Login successful:', loginData);
     
-    // 2. เก็บ SID ใน cookies
-    document.cookie = `sid=${sid}; path=/`;
-    
-    // 3. ใช้ SID ในการเรียก API ต่อไป
+    // 2. เรียกใช้ API ต่อไปโดยใช้ cookies ที่ได้รับ
     const apiResponse = await fetch('https://your-site.com/api/resource/User', {
         headers: {
             'Accept': 'application/json'
         },
-        // Browser จะส่ง cookies อัตโนมัติ
+        credentials: 'include'  // ส่วนสำคัญเพื่อให้ browser ส่ง cookies
     });
     
     return await apiResponse.json();
 }
 ```
+
+**ข้อควรระวัง:**
+- `credentials: 'include'` จำเป็นเพื่อให้ browser รับ/ส่ง cookies
+- กรณีมีการเรียกข้าม domain (CORS) จะต้องมีการตั้งค่า `Access-Control-Allow-Credentials: true` ที่ฝั่ง server
+- Session จะหมดอายุหลังจากไม่ได้ใช้งานระยะหนึ่ง (ขึ้นอยู่กับการตั้งค่าของ server)
 
 #### 1.3.2 Token Authentication (Using API Key)
 
@@ -280,13 +279,83 @@ const fetchData = async () => {
 
 ### 2.1 Create (POST)
 
+#### การใช้ Session Authentication (Cookies)
+
 **Python**
 ```python
 import requests
-import json
 
-def create_document(doctype, data):
-    headers = {"Authorization": "token api_key:api_secret"}
+def create_document_with_session(doctype, data):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Create document
+    response = session.post(
+        f"https://your-site.com/api/resource/{doctype}",
+        json=data
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+todo = create_document_with_session("Todo", {
+    "description": "New Task",
+    "status": "Open"
+})
+```
+
+**JavaScript**
+```javascript
+async function createDocumentWithSession(doctype, data) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Create document
+    const response = await fetch(`https://your-site.com/api/resource/${doctype}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data),
+        credentials: 'include'
+    });
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const todo = await createDocumentWithSession('Todo', {
+    description: 'New Task',
+    status: 'Open'
+});
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def create_document_with_api_key(doctype, data):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json"
+    }
     response = requests.post(
         f"https://your-site.com/api/resource/{doctype}",
         json=data,
@@ -295,7 +364,7 @@ def create_document(doctype, data):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-todo = create_document("Todo", {
+todo = create_document_with_api_key("Todo", {
     "description": "New Task",
     "status": "Open"
 })
@@ -303,9 +372,11 @@ todo = create_document("Todo", {
 
 **JavaScript**
 ```javascript
-async function createDocument(doctype, data) {
+async function createDocumentWithApiKey(doctype, data) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret',
+        'Authorization': `token ${apiKey}:${apiSecret}`,
         'Content-Type': 'application/json'
     };
     const response = await fetch(`https://your-site.com/api/resource/${doctype}`, {
@@ -317,7 +388,7 @@ async function createDocument(doctype, data) {
 }
 
 // ตัวอย่างการใช้งาน
-const todo = await createDocument('Todo', {
+const todo = await createDocumentWithApiKey('Todo', {
     description: 'New Task',
     status: 'Open'
 });
