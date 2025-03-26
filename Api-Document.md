@@ -1,130 +1,639 @@
 # Frappe Framework API Documentation
 
-## สารบัญ
-1. [การยืนยันตัวตน (Authentication)](#การยืนยันตัวตน-authentication)
-2. [API Endpoints พื้นฐาน](#api-endpoints-พื้นฐาน)
-3. [การจัดการข้อมูล (Data Management)](#การจัดการข้อมูล-data-management)
-4. [ตัวอย่างการใช้งาน](#ตัวอย่างการใช้งาน)
-5. [ข้อควรระวัง](#ข้อควรระวัง)
+## Table of Contents
+1. [Authentication](#1-authentication)
+2. [Basic CRUD Operations](#2-basic-crud-operations)
+3. [Document Operations](#3-document-operations)
+4. [File Operations](#4-file-operations)
+5. [Advanced Queries](#5-advanced-queries)
+6. [Error Handling](#6-error-handling)
+7. [Utility Classes](#7-utility-classes)
+8. [Next.js Integration](#8-nextjs-integration)
 
-## การยืนยันตัวตน (Authentication)
+## 1. Authentication
 
-### การขอ Token
-```bash
-# Basic Authentication
-curl -X POST \
-  'https://your-site.com/api/method/login' \
-  --data-raw '{
-    "usr": "username",
-    "pwd": "password"
-  }'
-```
+การยืนยันตัวตนเพื่อเข้าถึง Frappe API
 
-### การใช้ Token
-```bash
-# ใส่ Token ใน Header
-curl -H "Authorization: token api_key:api_secret" \
-  'https://your-site.com/api/resource/DocType'
-```
+### 1.1 Login Authentication
 
-## API Endpoints พื้นฐาน
-
-### 1. Resource API
-- GET `/api/resource/{doctype}` - ดึงรายการทั้งหมด
-- GET `/api/resource/{doctype}/{name}` - ดึงข้อมูลเฉพาะรายการ
-- POST `/api/resource/{doctype}` - สร้างรายการใหม่
-- PUT `/api/resource/{doctype}/{name}` - อัพเดทรายการ
-- DELETE `/api/resource/{doctype}/{name}` - ลบรายการ
-
-### 2. Method API
-- POST `/api/method/{method-name}` - เรียกใช้ Custom Method
-
-## การจัดการข้อมูล (Data Management)
-
-### การดึงข้อมูล (GET)
-```python
-# ดึงรายการทั้งหมด
-GET /api/resource/Todo
-{
-    "filters": [["status", "=", "Open"]],
-    "fields": ["name", "description", "status"],
-    "limit": 20,
-    "order_by": "creation desc"
-}
-
-# ดึงข้อมูลเฉพาะรายการ
-GET /api/resource/Todo/TODO00001
-```
-
-### การสร้างข้อมูล (POST)
-```python
-POST /api/resource/Todo
-{
-    "description": "New Task",
-    "status": "Open",
-    "priority": "Medium"
-}
-```
-
-### การอัพเดทข้อมูล (PUT)
-```python
-PUT /api/resource/Todo/TODO00001
-{
-    "status": "Completed",
-    "completion_date": "2024-03-20"
-}
-```
-
-### การลบข้อมูล (DELETE)
-```python
-DELETE /api/resource/Todo/TODO00001
-```
-
-## ตัวอย่างการใช้งาน
-
-### Python Example
+**Python**
 ```python
 import requests
-import json
 
-def frappe_api_call():
-    # ตั้งค่า headers
-    headers = {
-        'Authorization': 'token api_key:api_secret',
-        'Content-Type': 'application/json'
+def login_auth():
+    url = "https://your-site.com/api/method/login"
+    data = {
+        "usr": "username",
+        "pwd": "password"
     }
-    
-    # ดึงข้อมูล
-    response = requests.get(
-        'https://your-site.com/api/resource/Todo',
-        headers=headers
-    )
-    
+    response = requests.post(url, json=data)
     return response.json()
 ```
 
-### JavaScript Example
+**JavaScript**
 ```javascript
-async function frappeApiCall() {
-    // ตั้งค่า headers
-    const headers = {
-        'Authorization': 'token api_key:api_secret',
-        'Content-Type': 'application/json'
-    };
-    
-    // ดึงข้อมูล
-    const response = await fetch(
-        'https://your-site.com/api/resource/Todo',
-        { headers }
-    );
-    
+async function loginAuth() {
+    const response = await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        })
+    });
     return await response.json();
 }
 ```
 
-## การจัดการ Errors
+### 1.2 Token Authentication
 
-### HTTP Status Codes
+**Python**
+```python
+import requests
+
+def token_auth():
+    headers = {
+        "Authorization": "token api_key:api_secret"
+    }
+    response = requests.get(
+        "https://your-site.com/api/resource/User", 
+        headers=headers
+    )
+    return response.json()
+```
+
+**JavaScript**
+```javascript
+async function tokenAuth() {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch('https://your-site.com/api/resource/User', {
+        headers
+    });
+    return await response.json();
+}
+```
+
+## 2. Basic CRUD Operations
+
+การดำเนินการพื้นฐานกับข้อมูล
+
+### 2.1 Create (POST)
+
+**Python**
+```python
+import requests
+import json
+
+def create_document(doctype, data):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.post(
+        f"https://your-site.com/api/resource/{doctype}",
+        json=data,
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+todo = create_document("Todo", {
+    "description": "New Task",
+    "status": "Open"
+})
+```
+
+**JavaScript**
+```javascript
+async function createDocument(doctype, data) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret',
+        'Content-Type': 'application/json'
+    };
+    const response = await fetch(`https://your-site.com/api/resource/${doctype}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(data)
+    });
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const todo = await createDocument('Todo', {
+    description: 'New Task',
+    status: 'Open'
+});
+```
+
+### 2.2 Read (GET)
+
+**Python**
+```python
+import requests
+import json
+
+def get_document(doctype, name=None, filters=None):
+    headers = {"Authorization": "token api_key:api_secret"}
+    
+    if name:
+        url = f"https://your-site.com/api/resource/{doctype}/{name}"
+    else:
+        url = f"https://your-site.com/api/resource/{doctype}"
+        if filters:
+            url += f"?filters={json.dumps(filters)}"
+    
+    response = requests.get(url, headers=headers)
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+todo = get_document("Todo", "TODO0001")
+todos = get_document("Todo", filters=[["status", "=", "Open"]])
+```
+
+**JavaScript**
+```javascript
+async function getDocument(doctype, name = null, filters = null) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    
+    let url = `https://your-site.com/api/resource/${doctype}`;
+    if (name) {
+        url += `/${name}`;
+    } else if (filters) {
+        url += `?filters=${JSON.stringify(filters)}`;
+    }
+    
+    const response = await fetch(url, { headers });
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const todo = await getDocument('Todo', 'TODO0001');
+const todos = await getDocument('Todo', null, [['status', '=', 'Open']]);
+```
+
+### 2.3 Update (PUT)
+
+**Python**
+```python
+import requests
+
+def update_document(doctype, name, data):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.put(
+        f"https://your-site.com/api/resource/{doctype}/{name}",
+        json=data,
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+updated_todo = update_document("Todo", "TODO0001", {
+    "status": "Completed"
+})
+```
+
+**JavaScript**
+```javascript
+async function updateDocument(doctype, name, data) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret',
+        'Content-Type': 'application/json'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}`,
+        {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify(data)
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const updatedTodo = await updateDocument('Todo', 'TODO0001', {
+    status: 'Completed'
+});
+```
+
+### 2.4 Delete (DELETE)
+
+**Python**
+```python
+import requests
+
+def delete_document(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.delete(
+        f"https://your-site.com/api/resource/{doctype}/{name}",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+delete_document("Todo", "TODO0001")
+```
+
+**JavaScript**
+```javascript
+async function deleteDocument(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}`,
+        {
+            method: 'DELETE',
+            headers
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await deleteDocument('Todo', 'TODO0001');
+```
+
+## 3. Document Operations
+
+การดำเนินการกับเอกสาร
+
+### 3.1 Submit Document
+
+**Python**
+```python
+import requests
+
+def submit_document(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/submit",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+submit_document("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function submitDocument(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/submit`,
+        {
+            method: 'POST',
+            headers
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await submitDocument('Sales Order', 'SO-0001');
+```
+
+### 3.2 Cancel Document
+
+**Python**
+```python
+import requests
+
+def cancel_document(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/cancel",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+cancel_document("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function cancelDocument(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/cancel`,
+        {
+            method: 'POST',
+            headers
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await cancelDocument('Sales Order', 'SO-0001');
+```
+
+### 3.3 Amend Document
+
+**Python**
+```python
+import requests
+
+def amend_document(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/amend",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+amend_document("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function amendDocument(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/amend`,
+        {
+            method: 'POST',
+            headers
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await amendDocument('Sales Order', 'SO-0001');
+```
+
+## 4. File Operations
+
+การดำเนินการกับไฟล์
+
+### 4.1 Get Document Version
+
+**Python**
+```python
+import requests
+
+def get_document_versions(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.get(
+        f"https://your-site.com/api/resource/{doctype}/{name}/versions",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+versions = get_document_versions("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function getDocumentVersions(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/versions`,
+        { headers }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const versions = await getDocumentVersions('Sales Order', 'SO-0001');
+```
+
+### 4.2 Get Document Attachments
+
+**Python**
+```python
+import requests
+
+def get_document_attachments(doctype, name):
+    headers = {"Authorization": "token api_key:api_secret"}
+    response = requests.get(
+        f"https://your-site.com/api/resource/{doctype}/{name}/attachments",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+attachments = get_document_attachments("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function getDocumentAttachments(doctype, name) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/attachments`,
+        { headers }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const attachments = await getDocumentAttachments('Sales Order', 'SO-0001');
+```
+
+### 4.3 Upload File
+
+**Python**
+```python
+import requests
+
+def upload_file(file_path, doctype=None, name=None):
+    headers = {"Authorization": "token api_key:api_secret"}
+    
+    with open(file_path, 'rb') as f:
+        files = {'file': f}
+        data = {}
+        if doctype and name:
+            data = {
+                'doctype': doctype,
+                'name': name
+            }
+        
+        response = requests.post(
+            "https://your-site.com/api/method/upload_file",
+            files=files,
+            data=data,
+            headers=headers
+        )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+upload_file("path/to/file.pdf", "Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function uploadFile(file, doctype = null, name = null) {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    if (doctype && name) {
+        formData.append('doctype', doctype);
+        formData.append('name', name);
+    }
+    
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+        // Don't set Content-Type here, let the browser set it with boundary
+    };
+    
+    const response = await fetch('/api/method/upload_file', {
+        method: 'POST',
+        body: formData,
+        headers
+    });
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const fileInput = document.querySelector('input[type="file"]');
+const file = fileInput.files[0];
+await uploadFile(file, 'Sales Order', 'SO-0001');
+```
+
+## 5. Advanced Queries
+
+การค้นหาข้อมูลขั้นสูง
+
+### 5.1 Count Records
+
+**Python**
+```python
+import requests
+import json
+
+def get_count(doctype, filters=None):
+    headers = {"Authorization": "token api_key:api_secret"}
+    params = f"?filters={json.dumps(filters)}" if filters else ""
+    
+    response = requests.get(
+        f"https://your-site.com/api/resource/{doctype}/count{params}",
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+count = get_count("Todo", [["status", "=", "Open"]])
+```
+
+**JavaScript**
+```javascript
+async function getCount(doctype, filters = null) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const params = filters ? `?filters=${JSON.stringify(filters)}` : '';
+    
+    const response = await fetch(
+        `/api/resource/${doctype}/count${params}`,
+        { headers }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const count = await getCount('Todo', [['status', '=', 'Open']]);
+```
+
+### 5.2 Get List with Pagination
+
+**Python**
+```python
+import requests
+import json
+
+def get_list(doctype, params):
+    headers = {"Authorization": "token api_key:api_secret"}
+    
+    query_params = {
+        'fields': json.dumps(params.get('fields', [])),
+        'filters': json.dumps(params.get('filters', [])),
+        'order_by': params.get('order_by'),
+        'limit_start': params.get('limit_start'),
+        'limit_page_length': params.get('limit_page_length')
+    }
+    
+    response = requests.get(
+        f"https://your-site.com/api/resource/{doctype}",
+        params=query_params,
+        headers=headers
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+todos = get_list("Todo", {
+    "fields": ["name", "description", "status"],
+    "filters": [["status", "=", "Open"]],
+    "order_by": "creation desc",
+    "limit_start": 0,
+    "limit_page_length": 20
+})
+```
+
+**JavaScript**
+```javascript
+async function getList(doctype, params) {
+    const headers = {
+        'Authorization': 'token api_key:api_secret'
+    };
+    const queryParams = new URLSearchParams();
+    
+    if (params.fields) {
+        queryParams.append('fields', JSON.stringify(params.fields));
+    }
+    if (params.filters) {
+        queryParams.append('filters', JSON.stringify(params.filters));
+    }
+    if (params.order_by) {
+        queryParams.append('order_by', params.order_by);
+    }
+    if (params.limit_start !== undefined) {
+        queryParams.append('limit_start', params.limit_start.toString());
+    }
+    if (params.limit_page_length !== undefined) {
+        queryParams.append('limit_page_length', params.limit_page_length.toString());
+    }
+
+    const response = await fetch(
+        `/api/resource/${doctype}?${queryParams}`,
+        { headers }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const todos = await getList('Todo', {
+    fields: ['name', 'description', 'status'],
+    filters: [['status', '=', 'Open']],
+    order_by: 'creation desc',
+    limit_start: 0,
+    limit_page_length: 20
+});
+```
+
+## 6. Error Handling
+
+การจัดการข้อผิดพลาด
+
+### 6.1 HTTP Status Codes
 - 200: Success
 - 401: Authentication Error
 - 403: Permission Error
@@ -132,7 +641,29 @@ async function frappeApiCall() {
 - 417: Validation Error
 - 500: Server Error
 
-### Error Response Format
+### 6.2 Error Handling Examples
+
+**Python**
+```python
+def handle_api_error(response):
+    if response.status_code != 200:
+        error_data = response.json()
+        raise Exception(f"API Error: {error_data.get('message', 'Unknown error')}")
+    return response.json()
+```
+
+**JavaScript**
+```javascript
+async function handleApiError(response) {
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Unknown error');
+    }
+    return await response.json();
+}
+```
+
+### 6.3 Error Response Format
 ```json
 {
     "exc": "Exception details",
@@ -141,24 +672,333 @@ async function frappeApiCall() {
 }
 ```
 
-## ข้อควรระวัง
+## 7. Utility Classes
 
-1. **การยืนยันตัวตน**
-   - เก็บ API key และ secret ให้ปลอดภัย
-   - ใช้ HTTPS เท่านั้นในการเรียก API
-   - หมั่นเปลี่ยน API key เป็นระยะ
+เครื่องมือที่ช่วยในการพัฒนา
 
-2. **Rate Limiting**
-   - ระวังการเรียก API ถี่เกินไป
-   - ตรวจสอบ rate limit ของ server
+### 7.1 API Response Handler
 
-3. **Data Validation**
-   - ตรวจสอบข้อมูลก่อนส่งไปยัง API
-   - จัดการ error cases ให้ครบถ้วน
+**Python**
+```python
+class APIResponseHandler:
+    @staticmethod
+    def handle(response):
+        if response.status_code != 200:
+            error = response.json()
+            raise Exception(error.get('message', 'API Error'))
+        return response.json()
+```
 
-4. **Permission**
-   - ตรวจสอบสิทธิ์การเข้าถึงของ API key
-   - กำหนดสิทธิ์ให้เหมาะสมกับการใช้งาน
+**JavaScript**
+```javascript
+class APIResponseHandler {
+    static async handle(response) {
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.message || 'API Error');
+        }
+        return await response.json();
+    }
+}
+```
+
+### 7.2 Document Operations Utility
+
+**Python**
+```python
+class DocTypeOperations:
+    def __init__(self, doctype):
+        self.doctype = doctype
+        self.headers = {"Authorization": "token api_key:api_secret"}
+
+    def submit(self, name):
+        response = requests.post(
+            f"https://your-site.com/api/resource/{self.doctype}/{name}/submit",
+            headers=self.headers
+        )
+        return APIResponseHandler.handle(response)
+
+    def cancel(self, name):
+        response = requests.post(
+            f"https://your-site.com/api/resource/{self.doctype}/{name}/cancel",
+            headers=self.headers
+        )
+        return APIResponseHandler.handle(response)
+
+    def delete(self, name):
+        response = requests.delete(
+            f"https://your-site.com/api/resource/{self.doctype}/{name}",
+            headers=self.headers
+        )
+        return APIResponseHandler.handle(response)
+
+    def update(self, name, data):
+        response = requests.put(
+            f"https://your-site.com/api/resource/{self.doctype}/{name}",
+            json=data,
+            headers=self.headers
+        )
+        return APIResponseHandler.handle(response)
+
+# ตัวอย่างการใช้งาน
+sales_order = DocTypeOperations('Sales Order')
+sales_order.submit('SO-0001')
+```
+
+**JavaScript**
+```javascript
+class DocTypeOperations {
+    constructor(doctype) {
+        this.doctype = doctype;
+        this.headers = {
+            'Authorization': 'token api_key:api_secret'
+        };
+    }
+
+    async submit(name) {
+        const response = await fetch(
+            `https://your-site.com/api/resource/${this.doctype}/${name}/submit`,
+            {
+                method: 'POST',
+                headers: this.headers
+            }
+        );
+        return APIResponseHandler.handle(response);
+    }
+
+    async cancel(name) {
+        const response = await fetch(
+            `https://your-site.com/api/resource/${this.doctype}/${name}/cancel`,
+            {
+                method: 'POST',
+                headers: this.headers
+            }
+        );
+        return APIResponseHandler.handle(response);
+    }
+
+    async delete(name) {
+        const response = await fetch(
+            `https://your-site.com/api/resource/${this.doctype}/${name}`,
+            {
+                method: 'DELETE',
+                headers: this.headers
+            }
+        );
+        return APIResponseHandler.handle(response);
+    }
+
+    async update(name, data) {
+        const response = await fetch(
+            `https://your-site.com/api/resource/${this.doctype}/${name}`,
+            {
+                method: 'PUT',
+                headers: this.headers,
+                body: JSON.stringify(data)
+            }
+        );
+        return APIResponseHandler.handle(response);
+    }
+}
+
+// ตัวอย่างการใช้งาน
+const salesOrder = new DocTypeOperations('Sales Order');
+await salesOrder.submit('SO-0001');
+```
+
+## 8. Next.js Integration
+
+การใช้งานร่วมกับ Next.js
+
+### 8.1 API Service Setup
+
+```typescript
+// services/api.ts
+export class FrappeAPI {
+  private baseUrl: string;
+  private token: string;
+
+  constructor() {
+    this.baseUrl = process.env.NEXT_PUBLIC_FRAPPE_URL || '';
+    this.token = `token ${process.env.NEXT_PUBLIC_API_KEY}:${process.env.NEXT_PUBLIC_API_SECRET}`;
+  }
+
+  private async fetchAPI(endpoint: string, options: RequestInit = {}) {
+    const headers = {
+      'Authorization': this.token,
+      'Content-Type': 'application/json',
+      ...options.headers,
+    };
+
+    try {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        ...options,
+        headers,
+      });
+
+      if (!response.ok) {
+        throw new Error(`API Error: ${response.statusText}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('API Error:', error);
+      throw error;
+    }
+  }
+
+  // ตัวอย่างเมธอดสำหรับดึงข้อมูล
+  async getTodos(filters?: object) {
+    return this.fetchAPI('/api/resource/Todo', {
+      method: 'GET',
+      body: filters ? JSON.stringify(filters) : undefined,
+    });
+  }
+
+  // ตัวอย่างเมธอดสำหรับสร้างข้อมูล
+  async createTodo(data: any) {
+    return this.fetchAPI('/api/resource/Todo', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+}
+
+export const frappeAPI = new FrappeAPI();
+```
+
+### 8.2 Custom Hooks
+
+```typescript
+// hooks/useFrappeQuery.ts
+import { useState, useEffect } from 'react';
+
+export function useFrappeQuery<T>(endpoint: string, options?: RequestInit) {
+    const [data, setData] = useState<T | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<Error | null>(null);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                setLoading(true);
+                const response = await fetch(endpoint, {
+                    ...options,
+                    headers: {
+                        'Authorization': 'token api_key:api_secret',
+                        ...options?.headers
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error('API Error');
+                }
+                
+                const result = await response.json();
+                setData(result);
+                setError(null);
+            } catch (err) {
+                setError(err instanceof Error ? err : new Error('An error occurred'));
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, [endpoint]);
+
+    return { data, loading, error };
+}
+```
+
+### 8.3 Document Operations Hook
+
+```typescript
+// hooks/useDocumentOperations.ts
+import { useState } from 'react';
+import { DocTypeOperations } from '../utils/DocTypeOperations';
+
+export function useDocumentOperations(doctype: string) {
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+    const operations = new DocTypeOperations(doctype);
+
+    const submitDoc = async (name: string) => {
+        try {
+            setLoading(true);
+            await operations.submit(name);
+            // Handle success
+        } catch (err) {
+            setError(err instanceof Error ? err : new Error('Failed to submit document'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const cancelDoc = async (name: string) => {
+        try {
+            setLoading(true);
+            await operations.cancel(name);
+            // Handle success
+        } catch (err) {
+            setError(err instanceof Error ? err : new Error('Failed to cancel document'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return {
+        submitDoc,
+        cancelDoc,
+        loading,
+        error
+    };
+}
+```
+
+### 8.4 Example Component
+
+```typescript
+// components/SalesOrder.tsx
+import { useDocumentOperations } from '../hooks/useDocumentOperations';
+import { useFrappeQuery } from '../hooks/useFrappeQuery';
+
+export function SalesOrder({ name }: { name: string }) {
+    const { submitDoc, cancelDoc, loading, error } = useDocumentOperations('Sales Order');
+    const { data, loading: dataLoading } = useFrappeQuery(`/api/resource/Sales Order/${name}`);
+
+    if (dataLoading) return <div>Loading...</div>;
+    if (error) return <div>Error: {error.message}</div>;
+
+    return (
+        <div>
+            <h2>Sales Order: {name}</h2>
+            <div>
+                <button 
+                    onClick={() => submitDoc(name)}
+                    disabled={loading}
+                >
+                    Submit
+                </button>
+                <button 
+                    onClick={() => cancelDoc(name)}
+                    disabled={loading}
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
+    );
+}
+```
+
+### 8.5 Environment Variables Setup
+```env
+# .env.local
+NEXT_PUBLIC_FRAPPE_URL=https://your-site.com
+NEXT_PUBLIC_API_KEY=your_api_key
+NEXT_PUBLIC_API_SECRET=your_api_secret
+```
 
 ## เพิ่มเติม
 - [Frappe REST API Documentation](https://frappeframework.com/docs/user/en/api/rest)
