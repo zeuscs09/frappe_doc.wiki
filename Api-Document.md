@@ -47,6 +47,29 @@ async function loginAuth() {
 }
 ```
 
+**Login Response Format**
+```json
+{
+  "message": "Logged In",
+  "home_page": "/app",
+  "full_name": "User Name",
+  "user": "username@example.com",
+  "user_id": "username@example.com",
+  "user_image": null,
+  "user_type": "System User",
+  "roles": [
+    {"role": "System Manager", "doctype": "Has Role", "parenttype": "User", "name": "XXX"},
+    {"role": "Accounts User", "doctype": "Has Role", "parenttype": "User", "name": "XXX"}
+  ],
+  "sid": "4d38b65856a3caae4bd99f07a7c35044c2965e98135328b7"
+}
+```
+
+**หมายเหตุ:**
+- `sid` คือ Session ID ที่ใช้สำหรับการยืนยันตัวตนในการเรียก API ครั้งต่อไป
+- `roles` คือรายการของบทบาทที่ผู้ใช้มีในระบบ
+- `user_type` ระบุประเภทของผู้ใช้ (System User, Website User)
+
 ### 1.2 Token Authentication
 
 **Python**
@@ -76,6 +99,180 @@ async function tokenAuth() {
     return await response.json();
 }
 ```
+
+### 1.3 How to Get Authentication Token
+
+Frappe Framework รองรับการยืนยันตัวตน 2 วิธีหลัก: Session Authentication และ Token Authentication
+
+#### 1.3.1 Session Authentication (Using SID)
+
+Session ID (SID) ได้จากการ login ผ่าน API และสามารถนำไปใช้ในการเรียก API ต่อไป
+
+**Python**
+```python
+import requests
+
+def login_and_use_sid():
+    # 1. Login เพื่อรับ SID
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {
+        "usr": "username",
+        "pwd": "password"
+    }
+    response = requests.post(login_url, json=login_data)
+    result = response.json()
+    
+    # 2. เก็บ SID จาก response
+    sid = result.get("sid")
+    
+    # 3. ใช้ SID ในการเรียก API ต่อไป (ผ่าน cookies)
+    cookies = {"sid": sid}
+    headers = {"Accept": "application/json"}
+    
+    # ตัวอย่างการเรียก API โดยใช้ SID
+    api_response = requests.get(
+        "https://your-site.com/api/resource/User", 
+        cookies=cookies, 
+        headers=headers
+    )
+    
+    return api_response.json()
+```
+
+**JavaScript**
+```javascript
+async function loginAndUseSid() {
+    // 1. Login เพื่อรับ SID
+    const loginResponse = await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        })
+    });
+    
+    const loginData = await loginResponse.json();
+    const sid = loginData.sid;
+    
+    // 2. เก็บ SID ใน cookies
+    document.cookie = `sid=${sid}; path=/`;
+    
+    // 3. ใช้ SID ในการเรียก API ต่อไป
+    const apiResponse = await fetch('https://your-site.com/api/resource/User', {
+        headers: {
+            'Accept': 'application/json'
+        },
+        // Browser จะส่ง cookies อัตโนมัติ
+    });
+    
+    return await apiResponse.json();
+}
+```
+
+#### 1.3.2 Token Authentication (Using API Key)
+
+API Key เป็นวิธีที่แนะนำสำหรับแอปพลิเคชันที่ต้องการเชื่อมต่อกับ Frappe API โดยไม่ต้อง login ทุกครั้ง
+
+**วิธีสร้าง API Key:**
+
+1. Login เข้าสู่ Frappe / ERPNext ด้วย User ที่มีสิทธิ์เพียงพอ
+2. ไปที่ User > Settings > API Access
+3. คลิก "Generate Keys"
+4. ระบบจะสร้าง API Key และ API Secret ให้อัตโนมัติ
+5. บันทึก API Key และ API Secret ไว้ในที่ปลอดภัย (จะไม่สามารถดู API Secret ได้อีกหลังจากปิดหน้าจอนี้)
+
+**Python**
+```python
+import requests
+
+def use_api_key():
+    # ข้อมูล API Key และ Secret ที่ได้จากขั้นตอนการสร้าง
+    api_key = "your_api_key_here"
+    api_secret = "your_api_secret_here"
+    
+    # สร้าง Authorization header
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json"
+    }
+    
+    # เรียกใช้ API
+    response = requests.get(
+        "https://your-site.com/api/resource/User",
+        headers=headers
+    )
+    
+    return response.json()
+```
+
+**JavaScript**
+```javascript
+async function useApiKey() {
+    // ข้อมูล API Key และ Secret ที่ได้จากขั้นตอนการสร้าง
+    const apiKey = "your_api_key_here";
+    const apiSecret = "your_api_secret_here";
+    
+    // สร้าง Authorization header
+    const headers = {
+        'Authorization': `token ${apiKey}:${apiSecret}`,
+        'Content-Type': 'application/json'
+    };
+    
+    // เรียกใช้ API
+    const response = await fetch('https://your-site.com/api/resource/User', {
+        headers
+    });
+    
+    return await response.json();
+}
+```
+
+#### 1.3.3 การใช้งานกับ Next.js
+
+ในการใช้งานกับ Next.js ควรเก็บ API Key และ Secret ไว้ใน Environment Variables:
+
+**.env.local**
+```
+NEXT_PUBLIC_FRAPPE_URL=https://your-site.com
+NEXT_PUBLIC_API_KEY=your_api_key
+NEXT_PUBLIC_API_SECRET=your_api_secret
+```
+
+**หมายเหตุ:** ไม่ควรใช้ `NEXT_PUBLIC_` prefix กับ sensitive information หากใช้ข้อมูลนี้ใน client-side component ควรสร้าง API Route เพื่อเป็นตัวกลางแทน:
+
+**pages/api/frappe-proxy.js**
+```javascript
+export default async function handler(req, res) {
+  const apiKey = process.env.API_KEY; // ไม่มี NEXT_PUBLIC_ prefix
+  const apiSecret = process.env.API_SECRET;
+  
+  const response = await fetch(`${process.env.FRAPPE_URL}${req.query.endpoint}`, {
+    method: req.method,
+    headers: {
+      'Authorization': `token ${apiKey}:${apiSecret}`,
+      'Content-Type': 'application/json'
+    },
+    body: req.method !== 'GET' ? JSON.stringify(req.body) : undefined
+  });
+  
+  const data = await response.json();
+  res.status(response.status).json(data);
+}
+```
+
+**การเรียกใช้งานใน Component**
+```javascript
+// client-side component
+const fetchData = async () => {
+  const response = await fetch('/api/frappe-proxy?endpoint=/api/resource/User');
+  return await response.json();
+};
+```
+
+**ข้อควรระวัง:** เก็บ API keys, secrets และ session IDs ไว้ในที่ปลอดภัย และไม่ควรเปิดเผยในโค้ดที่เข้าถึงได้จากฝั่ง client โดยตรง
 
 ## 2. Basic CRUD Operations
 
