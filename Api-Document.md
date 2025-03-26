@@ -9,6 +9,8 @@
 6. [Error Handling](#6-error-handling)
 7. [Utility Classes](#7-utility-classes)
 8. [Next.js Integration](#8-nextjs-integration)
+9. [Frappe Utility Functions](#9-frappe-utility-functions)
+10. [Frappe Hooks](#10-frappe-hooks)
 
 ## 1. Authentication
 
@@ -21,12 +23,17 @@
 import requests
 
 def login_auth():
+    session = requests.Session()  # ใช้ session เพื่อจัดการ cookies
     url = "https://your-site.com/api/method/login"
     data = {
         "usr": "username",
         "pwd": "password"
     }
-    response = requests.post(url, json=data)
+    response = session.post(url, json=data)
+    
+    # เก็บ session ไว้ใช้ต่อไป
+    # session จะเก็บ cookies ไว้ให้โดยอัตโนมัติ
+    
     return response.json()
 ```
 
@@ -41,7 +48,8 @@ async function loginAuth() {
         body: JSON.stringify({
             usr: 'username',
             pwd: 'password'
-        })
+        }),
+        credentials: 'include'  // สำคัญเพื่อให้ browser รับ cookies
     });
     return await response.json();
 }
@@ -396,13 +404,86 @@ const todo = await createDocumentWithApiKey('Todo', {
 
 ### 2.2 Read (GET)
 
+#### การใช้ Session Authentication (Cookies)
+
 **Python**
 ```python
 import requests
 import json
 
-def get_document(doctype, name=None, filters=None):
-    headers = {"Authorization": "token api_key:api_secret"}
+def get_document_with_session(doctype, name=None, filters=None):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Get document
+    if name:
+        url = f"https://your-site.com/api/resource/{doctype}/{name}"
+    else:
+        url = f"https://your-site.com/api/resource/{doctype}"
+        if filters:
+            url += f"?filters={json.dumps(filters)}"
+    
+    response = session.get(url)
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+todo = get_document_with_session("Todo", "TODO0001")
+todos = get_document_with_session("Todo", filters=[["status", "=", "Open"]])
+```
+
+**JavaScript**
+```javascript
+async function getDocumentWithSession(doctype, name = null, filters = null) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Get document
+    let url = `https://your-site.com/api/resource/${doctype}`;
+    if (name) {
+        url += `/${name}`;
+    } else if (filters) {
+        url += `?filters=${JSON.stringify(filters)}`;
+    }
+    
+    const response = await fetch(url, { 
+        credentials: 'include' 
+    });
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const todo = await getDocumentWithSession('Todo', 'TODO0001');
+const todos = await getDocumentWithSession('Todo', null, [['status', '=', 'Open']]);
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+import json
+
+def get_document_with_api_key(doctype, name=None, filters=None):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}"
+    }
     
     if name:
         url = f"https://your-site.com/api/resource/{doctype}/{name}"
@@ -415,15 +496,17 @@ def get_document(doctype, name=None, filters=None):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-todo = get_document("Todo", "TODO0001")
-todos = get_document("Todo", filters=[["status", "=", "Open"]])
+todo = get_document_with_api_key("Todo", "TODO0001")
+todos = get_document_with_api_key("Todo", filters=[["status", "=", "Open"]])
 ```
 
 **JavaScript**
 ```javascript
-async function getDocument(doctype, name = null, filters = null) {
+async function getDocumentWithApiKey(doctype, name = null, filters = null) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     
     let url = `https://your-site.com/api/resource/${doctype}`;
@@ -438,18 +521,90 @@ async function getDocument(doctype, name = null, filters = null) {
 }
 
 // ตัวอย่างการใช้งาน
-const todo = await getDocument('Todo', 'TODO0001');
-const todos = await getDocument('Todo', null, [['status', '=', 'Open']]);
+const todo = await getDocumentWithApiKey('Todo', 'TODO0001');
+const todos = await getDocumentWithApiKey('Todo', null, [['status', '=', 'Open']]);
 ```
 
 ### 2.3 Update (PUT)
+
+#### การใช้ Session Authentication (Cookies)
 
 **Python**
 ```python
 import requests
 
-def update_document(doctype, name, data):
-    headers = {"Authorization": "token api_key:api_secret"}
+def update_document_with_session(doctype, name, data):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Update document
+    response = session.put(
+        f"https://your-site.com/api/resource/{doctype}/{name}",
+        json=data
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+updated_todo = update_document_with_session("Todo", "TODO0001", {
+    "status": "Completed"
+})
+```
+
+**JavaScript**
+```javascript
+async function updateDocumentWithSession(doctype, name, data) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Update document
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}`,
+        {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data),
+            credentials: 'include'
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+const updatedTodo = await updateDocumentWithSession('Todo', 'TODO0001', {
+    status: 'Completed'
+});
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def update_document_with_api_key(doctype, name, data):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json"
+    }
     response = requests.put(
         f"https://your-site.com/api/resource/{doctype}/{name}",
         json=data,
@@ -458,16 +613,18 @@ def update_document(doctype, name, data):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-updated_todo = update_document("Todo", "TODO0001", {
+updated_todo = update_document_with_api_key("Todo", "TODO0001", {
     "status": "Completed"
 })
 ```
 
 **JavaScript**
 ```javascript
-async function updateDocument(doctype, name, data) {
+async function updateDocumentWithApiKey(doctype, name, data) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret',
+        'Authorization': `token ${apiKey}:${apiSecret}`,
         'Content-Type': 'application/json'
     };
     const response = await fetch(
@@ -482,19 +639,81 @@ async function updateDocument(doctype, name, data) {
 }
 
 // ตัวอย่างการใช้งาน
-const updatedTodo = await updateDocument('Todo', 'TODO0001', {
+const updatedTodo = await updateDocumentWithApiKey('Todo', 'TODO0001', {
     status: 'Completed'
 });
 ```
 
 ### 2.4 Delete (DELETE)
 
+#### การใช้ Session Authentication (Cookies)
+
 **Python**
 ```python
 import requests
 
-def delete_document(doctype, name):
-    headers = {"Authorization": "token api_key:api_secret"}
+def delete_document_with_session(doctype, name):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Delete document
+    response = session.delete(
+        f"https://your-site.com/api/resource/{doctype}/{name}"
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+delete_document_with_session("Todo", "TODO0001")
+```
+
+**JavaScript**
+```javascript
+async function deleteDocumentWithSession(doctype, name) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Delete document
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}`,
+        {
+            method: 'DELETE',
+            credentials: 'include'
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await deleteDocumentWithSession('Todo', 'TODO0001');
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def delete_document_with_api_key(doctype, name):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}"
+    }
     response = requests.delete(
         f"https://your-site.com/api/resource/{doctype}/{name}",
         headers=headers
@@ -502,14 +721,16 @@ def delete_document(doctype, name):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-delete_document("Todo", "TODO0001")
+delete_document_with_api_key("Todo", "TODO0001")
 ```
 
 **JavaScript**
 ```javascript
-async function deleteDocument(doctype, name) {
+async function deleteDocumentWithApiKey(doctype, name) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     const response = await fetch(
         `https://your-site.com/api/resource/${doctype}/${name}`,
@@ -522,7 +743,7 @@ async function deleteDocument(doctype, name) {
 }
 
 // ตัวอย่างการใช้งาน
-await deleteDocument('Todo', 'TODO0001');
+await deleteDocumentWithApiKey('Todo', 'TODO0001');
 ```
 
 ## 3. Document Operations
@@ -531,12 +752,74 @@ await deleteDocument('Todo', 'TODO0001');
 
 ### 3.1 Submit Document
 
+#### การใช้ Session Authentication (Cookies)
+
 **Python**
 ```python
 import requests
 
-def submit_document(doctype, name):
-    headers = {"Authorization": "token api_key:api_secret"}
+def submit_document_with_session(doctype, name):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Submit document
+    response = session.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/submit"
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+submit_document_with_session("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function submitDocumentWithSession(doctype, name) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Submit document
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/submit`,
+        {
+            method: 'POST',
+            credentials: 'include'
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await submitDocumentWithSession('Sales Order', 'SO-0001');
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def submit_document_with_api_key(doctype, name):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}"
+    }
     response = requests.post(
         f"https://your-site.com/api/resource/{doctype}/{name}/submit",
         headers=headers
@@ -544,14 +827,16 @@ def submit_document(doctype, name):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-submit_document("Sales Order", "SO-0001")
+submit_document_with_api_key("Sales Order", "SO-0001")
 ```
 
 **JavaScript**
 ```javascript
-async function submitDocument(doctype, name) {
+async function submitDocumentWithApiKey(doctype, name) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     const response = await fetch(
         `https://your-site.com/api/resource/${doctype}/${name}/submit`,
@@ -564,17 +849,79 @@ async function submitDocument(doctype, name) {
 }
 
 // ตัวอย่างการใช้งาน
-await submitDocument('Sales Order', 'SO-0001');
+await submitDocumentWithApiKey('Sales Order', 'SO-0001');
 ```
 
 ### 3.2 Cancel Document
+
+#### การใช้ Session Authentication (Cookies)
 
 **Python**
 ```python
 import requests
 
-def cancel_document(doctype, name):
-    headers = {"Authorization": "token api_key:api_secret"}
+def cancel_document_with_session(doctype, name):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Cancel document
+    response = session.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/cancel"
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+cancel_document_with_session("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function cancelDocumentWithSession(doctype, name) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Cancel document
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/cancel`,
+        {
+            method: 'POST',
+            credentials: 'include'
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await cancelDocumentWithSession('Sales Order', 'SO-0001');
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def cancel_document_with_api_key(doctype, name):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}"
+    }
     response = requests.post(
         f"https://your-site.com/api/resource/{doctype}/{name}/cancel",
         headers=headers
@@ -582,14 +929,16 @@ def cancel_document(doctype, name):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-cancel_document("Sales Order", "SO-0001")
+cancel_document_with_api_key("Sales Order", "SO-0001")
 ```
 
 **JavaScript**
 ```javascript
-async function cancelDocument(doctype, name) {
+async function cancelDocumentWithApiKey(doctype, name) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     const response = await fetch(
         `https://your-site.com/api/resource/${doctype}/${name}/cancel`,
@@ -602,17 +951,79 @@ async function cancelDocument(doctype, name) {
 }
 
 // ตัวอย่างการใช้งาน
-await cancelDocument('Sales Order', 'SO-0001');
+await cancelDocumentWithApiKey('Sales Order', 'SO-0001');
 ```
 
 ### 3.3 Amend Document
+
+#### การใช้ Session Authentication (Cookies)
 
 **Python**
 ```python
 import requests
 
-def amend_document(doctype, name):
-    headers = {"Authorization": "token api_key:api_secret"}
+def amend_document_with_session(doctype, name):
+    # ใช้ session ที่ login แล้ว
+    session = requests.Session()
+    
+    # 1. Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # 2. Amend document
+    response = session.post(
+        f"https://your-site.com/api/resource/{doctype}/{name}/amend"
+    )
+    return response.json()
+
+# ตัวอย่างการใช้งาน
+amend_document_with_session("Sales Order", "SO-0001")
+```
+
+**JavaScript**
+```javascript
+async function amendDocumentWithSession(doctype, name) {
+    // 1. Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // 2. Amend document
+    const response = await fetch(
+        `https://your-site.com/api/resource/${doctype}/${name}/amend`,
+        {
+            method: 'POST',
+            credentials: 'include'
+        }
+    );
+    return await response.json();
+}
+
+// ตัวอย่างการใช้งาน
+await amendDocumentWithSession('Sales Order', 'SO-0001');
+```
+
+#### การใช้ API Key Authentication
+
+**Python**
+```python
+import requests
+
+def amend_document_with_api_key(doctype, name):
+    api_key = "your_api_key"
+    api_secret = "your_api_secret"
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}"
+    }
     response = requests.post(
         f"https://your-site.com/api/resource/{doctype}/{name}/amend",
         headers=headers
@@ -620,14 +1031,16 @@ def amend_document(doctype, name):
     return response.json()
 
 # ตัวอย่างการใช้งาน
-amend_document("Sales Order", "SO-0001")
+amend_document_with_api_key("Sales Order", "SO-0001")
 ```
 
 **JavaScript**
 ```javascript
-async function amendDocument(doctype, name) {
+async function amendDocumentWithApiKey(doctype, name) {
+    const apiKey = "your_api_key";
+    const apiSecret = "your_api_secret";
     const headers = {
-        'Authorization': 'token api_key:api_secret'
+        'Authorization': `token ${apiKey}:${apiSecret}`
     };
     const response = await fetch(
         `https://your-site.com/api/resource/${doctype}/${name}/amend`,
@@ -640,7 +1053,7 @@ async function amendDocument(doctype, name) {
 }
 
 // ตัวอย่างการใช้งาน
-await amendDocument('Sales Order', 'SO-0001');
+await amendDocumentWithApiKey('Sales Order', 'SO-0001');
 ```
 
 ## 4. File Operations
@@ -1268,10 +1681,376 @@ NEXT_PUBLIC_API_KEY=your_api_key
 NEXT_PUBLIC_API_SECRET=your_api_secret
 ```
 
+## 9. Frappe Utility Functions
+
+Frappe Framework มี utility functions ที่ช่วยให้การพัฒนาทำได้ง่ายขึ้น
+
+### 9.1 การทำงานกับวันที่และเวลา
+
+**Python**
+```python
+import frappe
+from frappe.utils import now, today, add_days, add_months, getdate, get_datetime
+
+# รับวันที่-เวลาปัจจุบัน 
+current_datetime = now()  # เช่น "2023-01-01 12:00:00"
+
+# รับวันที่ปัจจุบัน 
+current_date = today()  # เช่น "2023-01-01"
+
+# เพิ่ม/ลด วัน
+tomorrow = add_days(today(), 1)
+yesterday = add_days(today(), -1)
+
+# เพิ่ม/ลด เดือน
+next_month = add_months(today(), 1)
+
+# แปลงข้อความเป็นวันที่
+date_obj = getdate("2023-01-01")
+
+# แปลงข้อความเป็นวันที่-เวลา
+datetime_obj = get_datetime("2023-01-01 12:00:00")
+```
+
+### 9.2 การแปลงข้อมูล (Data Conversion)
+
+**Python**
+```python
+from frappe.utils import cint, flt, cstr, safe_encode
+
+# แปลงค่าเป็น integer (คืนค่า 0 ถ้าแปลงไม่ได้)
+integer_value = cint("123")  # ได้ 123
+
+# แปลงค่าเป็น float (คืนค่า 0.0 ถ้าแปลงไม่ได้)
+float_value = flt("123.45")  # ได้ 123.45
+
+# แปลงค่าเป็น string
+string_value = cstr(123)  # ได้ "123"
+
+# encode ข้อความเป็น UTF-8 อย่างปลอดภัย
+encoded = safe_encode("ข้อความภาษาไทย")
+```
+
+### 9.3 การจัดรูปแบบข้อมูล (Formatting)
+
+**Python**
+```python
+from frappe.utils import fmt_money, format_date, format_time, format_datetime
+
+# จัดรูปแบบจำนวนเงิน
+formatted_money = fmt_money(1000, precision=2, currency="THB")  # ได้ "THB 1,000.00"
+
+# จัดรูปแบบวันที่
+formatted_date = format_date("2023-01-01")  # ได้ "01-01-2023" (ขึ้นอยู่กับการตั้งค่าระบบ)
+
+# จัดรูปแบบเวลา
+formatted_time = format_time("14:30:00")  # ได้ "2:30 PM" (ขึ้นอยู่กับการตั้งค่าระบบ)
+
+# จัดรูปแบบวันที่-เวลา
+formatted_datetime = format_datetime("2023-01-01 14:30:00")
+```
+
+### 9.4 การทำงานกับฐานข้อมูล
+
+**Python**
+```python
+import frappe
+
+# รับข้อมูลหลายรายการ
+users = frappe.db.get_list(
+    "User",
+    fields=["name", "email", "user_type"],
+    filters={"enabled": 1},
+    order_by="creation desc",
+    limit=10
+)
+
+# รับค่าฟิลด์เดียว
+email = frappe.db.get_value("User", "administrator", "email")
+
+# รับค่าหลายฟิลด์จากเอกสารเดียว
+user_info = frappe.db.get_value(
+    "User", 
+    "administrator", 
+    ["email", "first_name", "last_name"], 
+    as_dict=True
+)
+
+# รับข้อมูลแบบ SQL query ตรงๆ
+results = frappe.db.sql("""
+    SELECT name, email FROM `tabUser`
+    WHERE user_type = 'System User'
+    ORDER BY creation DESC
+    LIMIT 10
+""", as_dict=True)
+```
+
+### 9.5 การทำงานกับ Transaction
+
+**Python**
+```python
+import frappe
+
+# เริ่ม transaction
+frappe.db.begin()
+
+try:
+    # ดำเนินการต่างๆ กับฐานข้อมูล
+    frappe.get_doc({
+        "doctype": "Todo",
+        "description": "New task"
+    }).insert()
+    
+    # อัปเดตข้อมูล
+    frappe.db.set_value("User", "administrator", "enabled", 1)
+    
+    # Commit การเปลี่ยนแปลง
+    frappe.db.commit()
+except Exception as e:
+    # Rollback กรณีเกิดข้อผิดพลาด
+    frappe.db.rollback()
+    frappe.log_error(f"Error: {str(e)}")
+```
+
+## 10. Frappe Hooks
+
+Frappe Framework มี hook system ที่ช่วยให้นักพัฒนาสามารถเพิ่มฟังก์ชันการทำงานได้โดยไม่ต้องแก้ไขโค้ดหลัก
+
+### 10.1 การกำหนด Hooks ใน hooks.py
+
+ทุก Frappe app จะมีไฟล์ `hooks.py` ที่ใช้กำหนด hook ต่างๆ
+
+```python
+# ตัวอย่าง hooks.py
+app_name = "myapp"
+app_title = "My App"
+app_publisher = "My Company"
+app_description = "My Application"
+app_email = "info@example.com"
+app_license = "MIT"
+
+# Document Events
+doc_events = {
+    "User": {
+        "after_insert": "myapp.events.user_after_insert",
+        "on_update": "myapp.events.user_on_update",
+        "on_submit": "myapp.events.user_on_submit"
+    }
+}
+
+# Scheduled Tasks
+scheduler_events = {
+    "daily": [
+        "myapp.tasks.daily_tasks"
+    ],
+    "hourly": [
+        "myapp.tasks.hourly_tasks"
+    ],
+    "weekly": [
+        "myapp.tasks.weekly_tasks"
+    ]
+}
+
+# Website Route Rules
+website_route_rules = [
+    {"from_route": "/blog", "to_route": "Blog Post"}
+]
+```
+
+### 10.2 Document Events
+
+Document Events ช่วยให้สามารถกำหนดฟังก์ชันที่จะทำงานเมื่อมีการดำเนินการกับเอกสาร
+
+```python
+# ไฟล์ hooks.py
+doc_events = {
+    "Doctype Name": {
+        "before_insert": "module.function",
+        "after_insert": "module.function",
+        "before_validate": "module.function",
+        "validate": "module.function",
+        "on_update": "module.function",
+        "before_submit": "module.function",
+        "on_submit": "module.function",
+        "before_cancel": "module.function",
+        "on_cancel": "module.function",
+        "on_trash": "module.function",
+        "after_delete": "module.function"
+    }
+}
+
+# ตัวอย่างการใช้งาน
+# myapp/events.py
+def user_after_insert(doc, method):
+    # doc คือเอกสารที่ถูกสร้าง
+    print(f"User {doc.name} has been created!")
+```
+
+### 10.3 Scheduler Events
+
+Scheduler Events ช่วยให้สามารถกำหนดงานที่จะทำตามรอบเวลาที่กำหนด
+
+```python
+# ไฟล์ hooks.py
+scheduler_events = {
+    "daily": [
+        "myapp.tasks.daily"
+    ],
+    "hourly": [
+        "myapp.tasks.hourly"
+    ],
+    "weekly": [
+        "myapp.tasks.weekly"
+    ],
+    "monthly": [
+        "myapp.tasks.monthly"
+    ],
+    "cron": {
+        "*/15 * * * *": [
+            "myapp.tasks.every_fifteen_minutes"
+        ]
+    }
+}
+
+# ตัวอย่างการใช้งาน
+# myapp/tasks.py
+def daily():
+    print("This runs daily")
+    
+    # สร้างรายงานประจำวัน
+    frappe.get_doc({
+        "doctype": "Daily Report",
+        "date": frappe.utils.today(),
+        "status": "Generated"
+    }).insert()
+```
+
+### 10.4 API Endpoints
+
+การกำหนด API Endpoints เพื่อสร้าง API ที่กำหนดเอง
+
+```python
+# ไฟล์ที่เก็บ API endpoints (เช่น myapp/api.py)
+import frappe
+from frappe import _
+
+@frappe.whitelist()
+def get_user_info():
+    """รับข้อมูลผู้ใช้ปัจจุบัน"""
+    user = frappe.session.user
+    user_doc = frappe.get_doc("User", user)
+    
+    return {
+        "username": user,
+        "email": user_doc.email,
+        "full_name": user_doc.full_name,
+        "roles": [r.role for r in user_doc.roles]
+    }
+
+@frappe.whitelist()
+def create_task(description, due_date=None):
+    """สร้าง Todo ใหม่"""
+    if not description:
+        frappe.throw(_("Description is required"))
+    
+    todo = frappe.get_doc({
+        "doctype": "Todo",
+        "description": description,
+        "priority": "Medium"
+    })
+    
+    if due_date:
+        todo.date = due_date
+    
+    todo.insert()
+    return todo
+```
+
+การเรียกใช้ API ที่สร้างขึ้น:
+
+**Python**
+```python
+import requests
+
+def call_custom_api():
+    session = requests.Session()
+    
+    # Login
+    login_url = "https://your-site.com/api/method/login"
+    login_data = {"usr": "username", "pwd": "password"}
+    session.post(login_url, json=login_data)
+    
+    # เรียกใช้ API ที่สร้างขึ้น
+    response = session.get(
+        "https://your-site.com/api/method/myapp.api.get_user_info"
+    )
+    
+    # สร้าง task ใหม่
+    task_response = session.post(
+        "https://your-site.com/api/method/myapp.api.create_task",
+        json={
+            "description": "New Task via API",
+            "due_date": "2023-12-31"
+        }
+    )
+    
+    return {
+        "user_info": response.json(),
+        "new_task": task_response.json()
+    }
+```
+
+**JavaScript**
+```javascript
+async function callCustomApi() {
+    // Login
+    await fetch('https://your-site.com/api/method/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            usr: 'username',
+            pwd: 'password'
+        }),
+        credentials: 'include'
+    });
+    
+    // เรียกใช้ API ที่สร้างขึ้น
+    const userInfoResponse = await fetch(
+        'https://your-site.com/api/method/myapp.api.get_user_info',
+        { credentials: 'include' }
+    );
+    
+    // สร้าง task ใหม่
+    const taskResponse = await fetch(
+        'https://your-site.com/api/method/myapp.api.create_task',
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                description: 'New Task via API',
+                due_date: '2023-12-31'
+            }),
+            credentials: 'include'
+        }
+    );
+    
+    return {
+        userInfo: await userInfoResponse.json(),
+        newTask: await taskResponse.json()
+    };
+}
+```
+
 ## เพิ่มเติม
 - [Frappe REST API Documentation](https://frappeframework.com/docs/user/en/api/rest)
 - [Authentication](https://frappeframework.com/docs/user/en/api/authentication)
 - [Common Issues & Solutions](https://frappeframework.com/docs/user/en/api/common-issues)
+- [Frappe Hooks Documentation](https://frappeframework.com/docs/user/en/python-api/hooks)
+- [Frappe Utilities Documentation](https://frappeframework.com/docs/user/en/api/utils)
 
 ---
-*เอกสารนี้เป็นเพียงคู่มือเบื้องต้น สำหรับข้อมูลเพิ่มเติมกรุณาอ้างอิงจากเอกสารอย่างเป็นทางการของ Frappe Framework*
+*เอกสารนี้เป็นคู่มือเบื้องต้น สำหรับข้อมูลเพิ่มเติมกรุณาอ้างอิงจากเอกสารอย่างเป็นทางการของ Frappe Framework*
